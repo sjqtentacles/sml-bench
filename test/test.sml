@@ -84,10 +84,17 @@ struct
       fun res (name, ops, checksum) : B.result =
         { name = name, ops = ops, checksum = checksum }
       val zeroBase = [res ("a", 0, 0), res ("b", 5, 0)]
-      val () = check "ratios: zero-op baseline raises ZeroBaseline"
-                 ((ignore (B.ratios zeroBase); false) handle B.ZeroBaseline => true)
-      val () = check "reportRatios: zero-op baseline raises ZeroBaseline"
-                 ((ignore (B.reportRatios zeroBase); false) handle B.ZeroBaseline => true)
+      val () = check "ratios: zero-op baseline is 1.0, more ops is infinite"
+                 (case B.ratios (zeroBase @ [res ("c", 0, 0)]) of
+                      [(_, a), (_, b), (_, c)] =>
+                        approx (a, 1.0) andalso b > 1.0E300 andalso approx (c, 1.0)
+                    | _ => false)
+      val () = checkString "reportRatios: zero-op baseline"
+                 ("benchmark  ratio\n\
+                  \---------  -----\n\
+                  \a          1.00x\n\
+                  \b           infx\n",
+                  B.reportRatios zeroBase)
       val () = check "zero ops after the baseline is ratio 0"
                  (case B.ratios [res ("b", 5, 0), res ("a", 0, 0)] of
                       [(_, r), (_, z)] => approx (r, 1.0) andalso approx (z, 0.0)
@@ -142,6 +149,11 @@ struct
                  ([507784374,793002733,1082851519,1513725282], ints 4 2147483647)
       val () = checkIntList "ints 4 (2^30+1)"
                  ([507784374,793002733,108541616,793534623], ints 4 1073741825)
+      (* small odd moduli were sound and keep the sequences of earlier releases *)
+      val () = checkIntList "ints 12 3 unchanged" ([0,0,0,2,1,1,1,0,0,2,2,0], ints 12 3)
+      val () = checkIntList "ints 8 101 unchanged" ([12,43,0,74,94,91,0,87], ints 8 101)
+      val () = checkIntList "ints 4 65535 unchanged" ([38388,58467,660,28472], ints 4 65535)
+      val () = checkIntList "ints 4 65537 uses the top bits" ([30992,48401,6624,48433], ints 4 65537)
       val () = checkIntList "modulus 1 is all zeros" ([0,0,0], ints 3 1)
       fun raisesDomain name m =
         check name ((ignore (B.Lcg.nextMod m (B.Lcg.seed 1)); false)

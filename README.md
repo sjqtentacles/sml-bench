@@ -24,8 +24,8 @@ reports are byte-identical across compilers.
   producing a `result` table of `{name, ops, checksum}`.
 - **`Bench.Stats`** — pure `min`/`max`/`sum`/`mean`/`median` over op-counts, plus
   `sumLarge` for totals that do not fit in `int`.
-- **`ratios`** — relative op-count comparison against a baseline; raises
-  `ZeroBaseline` when the baseline did 0 operations.
+- **`ratios`** — relative op-count comparison against a baseline (always 1.0). If
+  the baseline did 0 operations, rows that did more are infinite.
 - **`Bench.Lcg`** — a pure, seeded linear-congruential generator for
   deterministic "random" trial inputs (you pass a seed; it never reads a clock).
 - **`report` / `reportRatios`** — byte-stable textual tables.
@@ -68,7 +68,6 @@ structure Bench : sig
     val median : int list -> real
   end
 
-  exception ZeroBaseline
   val ratios : result list -> (string * real) list
 
   structure Lcg : sig
@@ -165,14 +164,14 @@ examples/
   demo.sml     two sorts compared by comparison count
 test/
   harness.sml
-  test.sml     exact op-counts, ratios, stats, LCG, reports (48 checks)
+  test.sml     exact op-counts, ratios, stats, LCG, reports (52 checks)
   entry.sml / main.sml
 tools/polybuild
 ```
 
 ## Tests
 
-48 deterministic checks: exact comparison counts for insertion sort
+52 deterministic checks: exact comparison counts for insertion sort
 (`[5,4,3,2,1]` → 10, best-case `[1,2,3,4,5]` → 4) and merge sort
 (`[5,4,3,2,1]` → 7) on fixed inputs; exact op-count ratios (`merge/insertion =
 0.7`, `rev/asc = 2.5`); `min`/`max`/`sum`/`mean`/`median` (odd and even lengths,

@@ -58,9 +58,9 @@ sig
   end
 
   (* relative op-count comparison against the first result as baseline:
-     (name, ops / baselineOps). The baseline itself is 1.0. Raises
-     ZeroBaseline when the first result has ops = 0; `ratios [] = []`. *)
-  exception ZeroBaseline
+     (name, ops / baselineOps). The baseline itself is 1.0. When the
+     baseline has ops = 0, other rows with 0 ops are 1.0 and the rest are
+     infinite; `ratios [] = []`. *)
   val ratios : result list -> (string * real) list
 
   (* ---- pure seeded RNG for deterministic trial inputs ---- *)
@@ -77,6 +77,5 @@ sig
 
   (* ---- byte-stable textual reports ---- *)
   val report       : result list -> string   (* name | ops | checksum table *)
-  val reportRatios : result list -> string    (* name | ratio table; raises
-                                                 ZeroBaseline like `ratios` *)
+  val reportRatios : result list -> string    (* name | ratio table *)
 end

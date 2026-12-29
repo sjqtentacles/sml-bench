@@ -71,18 +71,16 @@ struct
           end
   end
 
-  exception ZeroBaseline
-
   fun ratios (results : result list) =
     case results of
         [] => []
       | ({ ops = base, ... } :: _) =>
-          if base = 0 then raise ZeroBaseline
-          else
-            let val b = Real.fromInt base
-            in List.map (fn { name, ops, ... } => (name, Real.fromInt ops / b))
-                        results
-            end
+          let
+            val b = Real.fromInt base
+            (* a zero baseline: equal cost is 1.0, any other is infinite *)
+            fun ratio ops =
+              if ops = base then 1.0 else Real.fromInt ops / b
+          in List.map (fn { name, ops, ... } => (name, ratio ops)) results end
 
   (* ---- Lcg (Numerical-Recipes constants, modulo 2^32 via Word32) ---- *)
   structure Lcg =
@@ -96,10 +94,14 @@ struct
         val v = Word32.toInt (Word32.andb (s', 0wx7FFFFFFF))   (* [0, 2^31) *)
       in (v, s') end
     (* The low bits of a power-of-two-modulus LCG have tiny periods (bit 0 just
-       alternates), so take the top k bits, k = bit length of m-1, and redraw
-       while the value is not below m. *)
+       alternates), and v mod m passes them on when m is even or near 2^31. For
+       those m take the top k bits, k = bit length of m-1, and redraw while the
+       value is not below m. A small odd m mixes in the high bits, so it keeps
+       v mod m and with it the sequences of earlier releases. *)
     fun nextMod m s =
       if m < 1 orelse Int.toLarge m > 2147483648 then raise Domain
+      else if m <= 65535 andalso m mod 2 = 1 then
+        let val (v, s') = next s in (v mod m, s') end
       else
         let
           fun bits (0w0 : Word32.word, k) = k
