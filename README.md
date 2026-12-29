@@ -18,11 +18,14 @@ locally (dependency-free); reals are printed via a forced-decimal formatter so
 reports are byte-identical across compilers.
 
 - **`Bench.Counter`** — a counter you increment inside an algorithm to tally
-  operations (`new`, `tick`, `add`, `count`).
+  operations (`new`, `tick`, `add`, `count`). Counts are default `int`: keep them
+  at or below 2^31-1, where MLton's 32-bit `int` raises `Overflow`.
 - **`benchmark` / `run` / `runSuite`** — define and execute benchmarks,
   producing a `result` table of `{name, ops, checksum}`.
-- **`Bench.Stats`** — pure `min`/`max`/`sum`/`mean`/`median` over op-counts.
-- **`ratios`** — relative op-count comparison against a baseline.
+- **`Bench.Stats`** — pure `min`/`max`/`sum`/`mean`/`median` over op-counts, plus
+  `sumLarge` for totals that do not fit in `int`.
+- **`ratios`** — relative op-count comparison against a baseline; raises
+  `ZeroBaseline` when the baseline did 0 operations.
 - **`Bench.Lcg`** — a pure, seeded linear-congruential generator for
   deterministic "random" trial inputs (you pass a seed; it never reads a clock).
 - **`report` / `reportRatios`** — byte-stable textual tables.
@@ -34,7 +37,7 @@ compiler. That makes timed benchmarks impossible to assert on in CI. By
 measuring a **caller-supplied operation count** (comparisons, swaps, iterations
 to a fixed budget, …), the result is a pure function of the input and the
 algorithm, so it is identical everywhere and can be unit-tested exactly. Use it
-to compare algorithmic cost (e.g. "merge sort does 0.58× the comparisons of
+to compare algorithmic cost (e.g. "merge sort does 0.67× the comparisons of
 insertion sort on this input"), not nanoseconds.
 
 ## API
@@ -60,10 +63,12 @@ structure Bench : sig
     val min    : int list -> int
     val max    : int list -> int
     val sum    : int list -> int
+    val sumLarge : int list -> IntInf.int
     val mean   : int list -> real
     val median : int list -> real
   end
 
+  exception ZeroBaseline
   val ratios : result list -> (string * real) list
 
   structure Lcg : sig
@@ -107,20 +112,20 @@ Input: 20 LCG-generated ints in [0,1000)
 Comparison-count benchmark (deterministic, NOT wall-clock):
 benchmark  ops  checksum
 ---------  ---  --------
-insertion  113     11090
-merge       65     11090
+insertion   89     10596
+merge       60     10596
 
 Relative cost (op-count ratio vs baseline 'insertion'):
 benchmark  ratio
 ---------  -----
 insertion  1.00x
-merge      0.58x
+merge      0.67x
 
 Op-count statistics across the suite:
-  min    = 65
-  max    = 113
-  mean   = 89.00
-  median = 89.00
+  min    = 60
+  max    = 89
+  mean   = 74.50
+  median = 74.50
 ```
 
 ## Build & test
@@ -160,14 +165,14 @@ examples/
   demo.sml     two sorts compared by comparison count
 test/
   harness.sml
-  test.sml     exact op-counts, ratios, stats, LCG, reports (27 checks)
+  test.sml     exact op-counts, ratios, stats, LCG, reports (48 checks)
   entry.sml / main.sml
 tools/polybuild
 ```
 
 ## Tests
 
-27 deterministic checks: exact comparison counts for insertion sort
+48 deterministic checks: exact comparison counts for insertion sort
 (`[5,4,3,2,1]` → 10, best-case `[1,2,3,4,5]` → 4) and merge sort
 (`[5,4,3,2,1]` → 7) on fixed inputs; exact op-count ratios (`merge/insertion =
 0.7`, `rev/asc = 2.5`); `min`/`max`/`sum`/`mean`/`median` (odd and even lengths,
