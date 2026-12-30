@@ -24,7 +24,10 @@
 
 signature BENCH =
 sig
-  (* ---- a counter for instrumenting algorithms ---- *)
+  (* ---- a counter for instrumenting algorithms ----
+     Counts and the `ops` field are default `int`, so results agree between
+     compilers only up to 2^31-1: past that, MLton's 32-bit `int` raises
+     Overflow. *)
   structure Counter :
   sig
     type t
@@ -48,13 +51,16 @@ sig
   sig
     val min    : int list -> int      (* raises Empty on [] *)
     val max    : int list -> int
-    val sum    : int list -> int
-    val mean   : int list -> real
+    val sum    : int list -> int      (* raises Overflow if it does not fit *)
+    val sumLarge : int list -> IntInf.int   (* exact at any size *)
+    val mean   : int list -> real     (* from the exact sum, never Overflow *)
     val median : int list -> real
   end
 
   (* relative op-count comparison against the first result as baseline:
-     (name, ops / baselineOps). The baseline itself is 1.0. *)
+     (name, ops / baselineOps). The baseline itself is 1.0. When the
+     baseline has ops = 0, other rows with 0 ops are 1.0 and the rest are
+     infinite; `ratios [] = []`. *)
   val ratios : result list -> (string * real) list
 
   (* ---- pure seeded RNG for deterministic trial inputs ---- *)
@@ -63,8 +69,10 @@ sig
     type t
     val seed    : int -> t
     val next    : t -> int * t           (* value in [0, 2^31), new state *)
-    val nextMod : int -> t -> int * t      (* value in [0, m) *)
-    val ints    : int -> int -> t -> int list  (* n values, each in [0, m) *)
+    val nextMod : int -> t -> int * t      (* value in [0, m); raises Domain
+                                               unless 1 <= m <= 2^31 *)
+    val ints    : int -> int -> t -> int list  (* n values, each in [0, m);
+                                               raises Size when n < 0 *)
   end
 
   (* ---- byte-stable textual reports ---- *)
